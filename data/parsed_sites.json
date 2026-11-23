@@ -11395,7 +11395,7 @@
     "hostile": true,
     "ewar": [],
     "trigger": null,
-    "note": null,
+    "note": "Renamed Tower Sentry Angel II",
     "section": "Room 3"
    },
    {
@@ -59327,6 +59327,198 @@
   "scan_hint": null
  },
  {
+  "title": "Guristas Occupied Mine",
+  "file": "Guristas_Occupied_Mine.wiki",
+  "categories": [],
+  "flags": {
+   "stub": true
+  },
+  "infobox_kind": "CMBSiteInfo",
+  "infobox": {
+   "name": "Guristas Occupied Mine",
+   "location": "Null",
+   "ship limit": "Unrestricted",
+   "faction": "Guristas"
+  },
+  "npc_rows": [
+   {
+    "wave": "Initial Defenders",
+    "ship_class": "frigate",
+    "raw_class": "Elite Frigate",
+    "count_min": 2,
+    "count_max": 2,
+    "name": "Dire Pithi Imputor",
+    "tier": "elite",
+    "hostile": true,
+    "ewar": [
+     "Web",
+     "point"
+    ],
+    "trigger": null,
+    "note": null,
+    "section": "Walkthrough"
+   },
+   {
+    "wave": "Initial Defenders",
+    "ship_class": "battleship",
+    "raw_class": "Battleship",
+    "count_min": 3,
+    "count_max": 3,
+    "name": "Pith Massacrer",
+    "tier": null,
+    "hostile": true,
+    "ewar": [],
+    "trigger": null,
+    "note": null,
+    "section": "Walkthrough"
+   },
+   {
+    "wave": "Initial Defenders",
+    "ship_class": "sentry",
+    "raw_class": "Sentry",
+    "count_min": 4,
+    "count_max": 4,
+    "name": "Tower Sentry Guristas",
+    "tier": null,
+    "hostile": true,
+    "ewar": [],
+    "trigger": null,
+    "note": null,
+    "section": "Walkthrough"
+   },
+   {
+    "wave": "Wave 1",
+    "ship_class": "frigate",
+    "raw_class": "Elite Frigate",
+    "count_min": 2,
+    "count_max": 2,
+    "name": "Dire Pithi Destructor",
+    "tier": "elite",
+    "hostile": true,
+    "ewar": [
+     "Web",
+     "point"
+    ],
+    "trigger": null,
+    "note": null,
+    "section": "Walkthrough"
+   },
+   {
+    "wave": "Wave 1",
+    "ship_class": "battleship",
+    "raw_class": "Battleship",
+    "count_min": 3,
+    "count_max": 3,
+    "name": "Pith Usurper",
+    "tier": null,
+    "hostile": true,
+    "ewar": [],
+    "trigger": null,
+    "note": null,
+    "section": "Walkthrough"
+   },
+   {
+    "wave": "Wave 2",
+    "ship_class": "battleship",
+    "raw_class": "Battleship",
+    "count_min": 3,
+    "count_max": 3,
+    "name": "Pith Usurper",
+    "tier": null,
+    "hostile": true,
+    "ewar": [],
+    "trigger": null,
+    "note": null,
+    "section": "Walkthrough"
+   },
+   {
+    "wave": "Wave 3",
+    "ship_class": "frigate",
+    "raw_class": "Elite Frigate",
+    "count_min": 4,
+    "count_max": 4,
+    "name": "Dire Pithi Invader/Imputor/Arrogator",
+    "tier": "elite",
+    "hostile": true,
+    "ewar": [
+     "Web",
+     "point"
+    ],
+    "trigger": null,
+    "note": null,
+    "section": "Walkthrough"
+   },
+   {
+    "wave": "Wave 3",
+    "ship_class": "battlecruiser",
+    "raw_class": "Battlecruiser",
+    "count_min": 3,
+    "count_max": 3,
+    "name": "Pithatis Revolter/Death Dealer",
+    "tier": null,
+    "hostile": true,
+    "ewar": [],
+    "trigger": null,
+    "note": null,
+    "section": "Walkthrough"
+   },
+   {
+    "wave": "Wave 4",
+    "ship_class": "frigate",
+    "raw_class": "Elite Frigate",
+    "count_min": 3,
+    "count_max": 3,
+    "name": "Dire Pithi Infiltrator/Imputor/Arrogator",
+    "tier": "elite",
+    "hostile": true,
+    "ewar": [
+     "Web",
+     "point"
+    ],
+    "trigger": null,
+    "note": null,
+    "section": "Walkthrough"
+   },
+   {
+    "wave": "Wave 4",
+    "ship_class": "battleship",
+    "raw_class": "Battleship",
+    "count_min": 3,
+    "count_max": 3,
+    "name": "Pith Usurper/Massacrer",
+    "tier": null,
+    "hostile": true,
+    "ewar": [],
+    "trigger": null,
+    "note": null,
+    "section": "Walkthrough"
+   },
+   {
+    "wave": "Wave 4",
+    "ship_class": "battleship",
+    "raw_class": "Commander Battleship",
+    "count_min": 1,
+    "count_max": 1,
+    "name": "Dread Guristas Commander",
+    "tier": "commander",
+    "hostile": true,
+    "ewar": [
+     "ECM"
+    ],
+    "trigger": null,
+    "note": null,
+    "section": "Walkthrough"
+   }
+  ],
+  "description": "Guristas Occupied Mine is an ungated escalation available from Guristas anomalies in nullsec.",
+  "escalations": [],
+  "blue_loot_isk": null,
+  "merge_target": null,
+  "system_candidates": [],
+  "system": null,
+  "scan_hint": null
+ },
+ {
   "title": "Guristas Port",
   "file": "Guristas_Port.wiki",
   "categories": [
@@ -66876,7 +67068,10 @@
     "name": "Blood Raider Heretic Hunter",
     "tier": "elite",
     "hostile": true,
-    "ewar": [],
+    "ewar": [
+     "Web",
+     "point"
+    ],
     "trigger": null,
     "note": null,
     "section": "Center pocket"
@@ -66900,7 +67095,7 @@
     "ship_class": "battleship",
     "raw_class": "Battleship",
     "count_min": 1,
-    "count_max": 1,
+    "count_max": 2,
     "name": "Blood Raider Heretic Slayer",
     "tier": null,
     "hostile": true,
@@ -75957,7 +76152,7 @@
     "section": "2nd Pocket"
    }
   ],
-  "description": "The Overmind Nursery Grove is a Rogue Drone site in Pochven that was introduced during the 4th quadrant of 2021 with the New Dawn expansion. It can be warped-to with a Beacon (Named \"Celestial Beacon\"), or a Cosmic Signature (Combat site type). The scanning difficulty for this site is Level III.",
+  "description": "The Overmind Nursery Grove is a Rogue Drone site in Pochven that was introduced during the 4th quadrant of 2021 with the New Dawn expansion. It appears in the probe scanner as a combat site of level III scanning difficulty. The site will become visible on the overview as a public Celestial Beacon once it is completed.",
   "escalations": [],
   "blue_loot_isk": null,
   "merge_target": null,
@@ -94542,11 +94737,11 @@
    },
    {
     "wave": "Table 6",
-    "ship_class": "frigate",
-    "raw_class": "Frigate",
+    "ship_class": "destroyer",
+    "raw_class": "Destroyer",
     "count_min": 1,
     "count_max": 1,
-    "name": "Centii Butcher/Manslayer",
+    "name": "Centior Misshape",
     "tier": null,
     "hostile": true,
     "ewar": [],
@@ -94574,7 +94769,7 @@
     "raw_class": "Battleship",
     "count_min": 1,
     "count_max": 1,
-    "name": "Centus Slave Lord",
+    "name": "Centus Mutant Lord/Savage Lord",
     "tier": null,
     "hostile": true,
     "ewar": [],
@@ -95692,14 +95887,14 @@
     "raw_class": "Frigate",
     "count_min": 6,
     "count_max": 6,
-    "name": "Centii Butcher/Manslayer",
+    "name": "Centii Butcher/Manslayer/Slavehunter",
     "tier": null,
     "hostile": true,
     "ewar": [
      "TD"
     ],
     "trigger": null,
-    "note": null,
+    "note": "Savage and Slavehunter use tracking disruptor",
     "section": "Room 2"
    },
    {
@@ -95757,7 +95952,7 @@
      "TD"
     ],
     "trigger": null,
-    "note": null,
+    "note": "Beast and Plague Lords use tracking disruptor",
     "section": "Room 2"
    },
    {
@@ -97068,6 +97263,7 @@
   "infobox": {
    "name": "Serpentis Capital Staging",
    "location": "Null, Low",
+   "ship limit": "Unrestricted",
    "faction": "Serpentis"
   },
   "npc_rows": [],
