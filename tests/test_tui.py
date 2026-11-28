@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from textual.command import CommandPalette
 from textual.containers import VerticalScroll
 from textual.widgets import DataTable, Input, Static
 
@@ -408,6 +409,68 @@ def test_enter_toggles_detail_panel(db_path):
             await pilot.press("enter")
             await pilot.pause()
             assert pane.display is True
+
+    run_async(main())
+
+
+def test_enter_in_command_palette_executes_command_without_toggling_detail(db_path):
+    async def main():
+        app = CatalogApp(load_catalog(db_path))
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            pane = app.query_one("#detail-pane", VerticalScroll)
+            assert pane.display is True
+
+            # Open the command palette and choose the Theme command with Enter.
+            await pilot.press("ctrl+p")
+            await pilot.pause()
+            assert isinstance(app.screen, CommandPalette)
+            await pilot.press(*"theme")
+            await pilot.pause()
+            await pilot.press("enter")
+            await pilot.pause()
+            # Nested theme selector palette is now open; detail panel stayed visible.
+            assert isinstance(app.screen, CommandPalette)
+            assert pane.display is True
+
+            # Pick a theme with Enter; palette closes and theme changes.
+            await pilot.press(*"nord")
+            await pilot.pause()
+            await pilot.press("enter")
+            await pilot.pause()
+            assert not isinstance(app.screen, CommandPalette)
+            assert app.theme == "nord"
+            assert pane.display is True
+
+    run_async(main())
+
+
+def test_priority_bindings_ignored_in_command_palette(db_path):
+    async def main():
+        app = CatalogApp(load_catalog(db_path))
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            table = app.query_one("#table", DataTable)
+            pane = app.query_one("#detail-pane", VerticalScroll)
+
+            await pilot.press("ctrl+p")
+            await pilot.pause()
+            assert isinstance(app.screen, CommandPalette)
+
+            await pilot.press("ctrl+r", "ctrl+j", "ctrl+k", "f1")
+            await pilot.pause()
+            assert app.show_hidden is False
+            assert table.cursor_row == 0
+            assert len(app._notifications) == 0
+
+            await pilot.press("escape")
+            await pilot.pause()
+            assert not isinstance(app.screen, CommandPalette)
+
+            # Main-screen bindings resume once the palette closes.
+            await pilot.press("enter")
+            await pilot.pause()
+            assert pane.display is False
 
     run_async(main())
 
