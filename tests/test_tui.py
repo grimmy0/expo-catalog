@@ -13,7 +13,7 @@ from textual.containers import VerticalScroll
 from textual.widgets import DataTable, Input, Static
 
 from expo_catalog import app as app_module
-from expo_catalog import db
+from expo_catalog import config, db
 from expo_catalog.app import (
     CatalogApp,
     ColumnWidths,
@@ -214,6 +214,13 @@ ALL_NAMES_SORTED = sorted(s["name"] for s in FIXTURE_SITES)
 HIDDEN_NAMES = sorted(s["name"] for s in FIXTURE_SITES if s["status"] in app_module.HIDDEN_STATUSES)
 NAMES_SORTED = sorted(set(ALL_NAMES_SORTED) - set(HIDDEN_NAMES))
 """Rows listed by default (removed / unverified sites are hidden)."""
+
+
+@pytest.fixture(autouse=True)
+def _isolated_config(monkeypatch, tmp_path: Path) -> Path:
+    cfg = tmp_path / "config.json"
+    monkeypatch.setenv(config.CONFIG_ENV_VAR, str(cfg))
+    return cfg
 
 
 @pytest.fixture
@@ -471,6 +478,53 @@ def test_priority_bindings_ignored_in_command_palette(db_path):
             await pilot.press("enter")
             await pilot.pause()
             assert pane.display is False
+
+    run_async(main())
+
+
+def test_theme_persists_across_sessions(db_path, tmp_path: Path):
+    cfg_path = tmp_path / "theme-config.json"
+
+    async def main():
+        # Launching without changing the theme does not create a config file.
+        app1 = CatalogApp(load_catalog(db_path), config_path=cfg_path)
+        async with app1.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            assert not cfg_path.exists()
+
+            # Pick a theme via the command palette.
+            await pilot.press("ctrl+p")
+            await pilot.pause()
+            await pilot.press(*"theme")
+            await pilot.pause()
+            await pilot.press("enter")
+            await pilot.pause()
+            await pilot.press(*"dracula")
+            await pilot.pause()
+            await pilot.press("enter")
+            await pilot.pause()
+            assert app1.theme == "dracula"
+
+        assert config.load_config(cfg_path).theme == "dracula"
+
+        # A fresh session restores the saved theme automatically.
+        app2 = CatalogApp(load_catalog(db_path), config_path=cfg_path)
+        async with app2.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            assert app2.theme == "dracula"
+
+    run_async(main())
+
+
+def test_unknown_saved_theme_falls_back_to_default(db_path, tmp_path: Path):
+    cfg_path = tmp_path / "bad-theme.json"
+    config.save_config(config.UserConfig(theme="nonexistent-theme"), cfg_path)
+
+    async def main():
+        app = CatalogApp(load_catalog(db_path), config_path=cfg_path)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            assert app.theme == "textual-dark"
 
     run_async(main())
 
