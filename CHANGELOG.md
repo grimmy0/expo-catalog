@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Keyboard shortcuts to scroll the detail panel without leaving the filter
+  input (`Shift+↑`/`Shift+↓` or `alt+k`/`alt+j` to scroll, `ctrl+b`/`ctrl+f`
+  or `alt+u`/`alt+d` to page), plus automatic scroll reset when selecting a
+  different site.
 - Persist the selected Textual theme across sessions in the user config file
   (`~/.config/expo-catalog/config.json` / `$EXPO_CATALOG_CONFIG`).
 
