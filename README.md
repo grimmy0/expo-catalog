@@ -132,8 +132,14 @@ it needs a source checkout: an editable install (`uv tool install -e .`) or
 | `Enter` | toggle the detail panel |
 | `Esc` | clear the filter; quit when it is already empty |
 | `ctrl+r` | show / hide removed and unverified sites |
+| `ctrl+p` | command palette (change theme, screenshot, key help) |
 | `ctrl+q` | quit |
 | `F1` / `?` | help |
+
+Theme selections made in the command palette are saved to
+`~/.config/expo-catalog/config.json` (`$XDG_CONFIG_HOME`, `~/Library/Application Support`
+on macOS, `%APPDATA%` on Windows, or `$EXPO_CATALOG_CONFIG`) and restored on
+the next launch.
 
 <details>
 <summary>Screenshot: the <code>F1</code> help</summary>
@@ -378,6 +384,7 @@ expo-catalog/
 ├── src/expo_catalog/
 │   ├── __init__.py   # `expo-catalog` entry point
 │   ├── app.py        # Textual app (table, filter, detail panel)
+│   ├── config.py     # persisted user preferences (theme)
 │   ├── db.py         # SQLite schema + read/insert helpers
 │   ├── fuzzy.py      # fzf-style matcher
 │   ├── labels.py     # Type / Space column labels

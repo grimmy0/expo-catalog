@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Persist the selected Textual theme across sessions in the user config file
+  (`~/.config/expo-catalog/config.json` / `$EXPO_CATALOG_CONFIG`).
+
 ### Fixed
 
 - `Enter` (and other priority shortcuts) no longer get intercepted by the main

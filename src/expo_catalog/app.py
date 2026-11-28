@@ -21,7 +21,7 @@ from textual.screen import ModalScreen
 from textual.timer import Timer
 from textual.widgets import DataTable, Footer, Header, Input, Static
 
-from expo_catalog import db
+from expo_catalog import config, db
 from expo_catalog.db import Site
 from expo_catalog.fuzzy import rank
 from expo_catalog.labels import SPACE_WIDTH, TYPE_WIDTH, clip, space_label, type_label
@@ -311,8 +311,21 @@ class CatalogApp(App[None]):
             return False
         return True
 
-    def __init__(self, catalog: Catalog, *, show_hidden: bool = False) -> None:
+    def __init__(
+        self,
+        catalog: Catalog,
+        *,
+        show_hidden: bool = False,
+        config_path: str | PathLike[str] | None = None,
+    ) -> None:
+        self._persist_config = False
+        self._config_path = Path(config_path) if config_path is not None else None
+        self._user_config = config.load_config(self._config_path)
         super().__init__()
+        saved_theme = self._user_config.theme
+        if saved_theme and saved_theme in self.available_themes:
+            self.theme = saved_theme
+        self._persist_config = True
         self.catalog = catalog
         self.sites: list[Site] = catalog.sites
         self.filtered: list[Site] = list(catalog.sites)
@@ -326,6 +339,13 @@ class CatalogApp(App[None]):
         self._type_cache: dict[str, Text] = {}
         built = catalog.meta.get("built_at") or catalog.meta.get("generated_at")
         self.sub_title = f"{len(self.sites)} sites" + (f" · built {built}" if built else "")
+
+    def watch_theme(self, _old_theme: str, new_theme: str) -> None:
+        """Persist theme selections made during the session."""
+        if not self._persist_config or new_theme == self._user_config.theme:
+            return
+        self._user_config.theme = new_theme
+        config.save_config(self._user_config, self._config_path)
 
     # -- layout -----------------------------------------------------------
 
