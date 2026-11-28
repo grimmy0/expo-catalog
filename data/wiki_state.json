@@ -357,8 +357,8 @@
   ]
  },
  "Angel's Red Light District": {
-  "revid": 233054,
-  "timestamp": "2026-11-14T14:57:48Z",
+  "revid": 233178,
+  "timestamp": "2026-11-22T21:45:46Z",
   "categories": [
    "DED_Complexes"
   ]
@@ -1030,8 +1030,8 @@
   ]
  },
  "Contested Kazka Headquarters": {
-  "revid": 218952,
-  "timestamp": "2024-09-23T11:02:31Z",
+  "revid": 233110,
+  "timestamp": "2026-11-17T08:29:09Z",
   "categories": [
    "COSMOS_sites"
   ]
@@ -1184,8 +1184,8 @@
   ]
  },
  "Desolate Site": {
-  "revid": 230628,
-  "timestamp": "2026-04-22T12:35:58Z",
+  "revid": 233174,
+  "timestamp": "2026-11-22T16:54:34Z",
   "categories": [
    "Unrated_Complexes"
   ]
@@ -1844,8 +1844,8 @@
   ]
  },
  "Gurista Military Operations Complex": {
-  "revid": 214778,
-  "timestamp": "2024-04-10T06:45:32Z",
+  "revid": 233097,
+  "timestamp": "2026-11-16T05:06:26Z",
   "categories": [
    "DED_Complexes"
   ]
@@ -2032,6 +2032,11 @@
    "Unrated_Complexes"
   ]
  },
+ "Guristas Occupied Mine": {
+  "revid": 233152,
+  "timestamp": "2026-11-21T00:07:56Z",
+  "categories": []
+ },
  "Guristas Port": {
   "revid": 225170,
   "timestamp": "2025-08-14T11:32:38Z",
@@ -2061,15 +2066,15 @@
   ]
  },
  "Guristas Scout Outpost": {
-  "revid": 231931,
-  "timestamp": "2026-07-15T13:57:51Z",
+  "revid": 233098,
+  "timestamp": "2026-11-16T05:13:15Z",
   "categories": [
    "DED_Complexes"
   ]
  },
  "Guristas Troop Reinvigoration Camp": {
-  "revid": 231797,
-  "timestamp": "2026-06-26T03:21:07Z",
+  "revid": 233095,
+  "timestamp": "2026-11-15T23:07:41Z",
   "categories": [
    "DED_Complexes"
   ]
@@ -2342,8 +2347,8 @@
   ]
  },
  "Labyrinth": {
-  "revid": 207280,
-  "timestamp": "2023-08-26T08:45:50Z",
+  "revid": 233108,
+  "timestamp": "2026-11-17T08:20:34Z",
   "categories": [
    "COSMOS_sites"
   ]
@@ -2710,8 +2715,8 @@
   ]
  },
  "Museum Arcana": {
-  "revid": 196276,
-  "timestamp": "2022-10-12T03:03:11Z",
+  "revid": 233111,
+  "timestamp": "2026-11-17T09:38:37Z",
   "categories": [
    "COSMOS_sites"
   ]
@@ -2864,8 +2869,8 @@
   ]
  },
  "Outgrowth Rogue Drone Hive (5/10)": {
-  "revid": 228846,
-  "timestamp": "2026-01-10T10:46:50Z",
+  "revid": 233187,
+  "timestamp": "2026-11-22T22:43:14Z",
   "categories": [
    "DED_Complexes"
   ]
@@ -2878,8 +2883,8 @@
   ]
  },
  "Overmind Nursery Grove": {
-  "revid": 232690,
-  "timestamp": "2026-10-30T11:31:57Z",
+  "revid": 233186,
+  "timestamp": "2026-11-22T22:36:28Z",
   "categories": [
    "Data_sites"
   ]
@@ -3550,8 +3555,8 @@
   ]
  },
  "Sansha War Supply Complex": {
-  "revid": 230239,
-  "timestamp": "2026-03-30T22:53:22Z",
+  "revid": 233117,
+  "timestamp": "2026-11-18T00:47:38Z",
   "categories": [
    "DED_Complexes"
   ]
@@ -3578,8 +3583,8 @@
   ]
  },
  "Sansha's Nation Neural Paralytic Facility": {
-  "revid": 231536,
-  "timestamp": "2026-06-10T05:01:44Z",
+  "revid": 233121,
+  "timestamp": "2026-11-18T01:10:43Z",
   "categories": [
    "DED_Complexes"
   ]
@@ -3620,8 +3625,8 @@
   ]
  },
  "Serpentis Capital Staging": {
-  "revid": 232377,
-  "timestamp": "2026-10-01T00:39:25Z",
+  "revid": 233151,
+  "timestamp": "2026-11-20T23:13:32Z",
   "categories": []
  },
  "Serpentis Chemical Lab": {
