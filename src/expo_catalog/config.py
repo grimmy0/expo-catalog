@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import tempfile
@@ -12,7 +13,11 @@ from pathlib import Path
 
 __all__ = [
     "CONFIG_ENV_VAR",
+    "DEFAULT_DETAIL_RATIO",
+    "MAX_DETAIL_RATIO",
+    "MIN_DETAIL_RATIO",
     "UserConfig",
+    "clamp_detail_ratio",
     "default_config_path",
     "load_config",
     "save_config",
@@ -21,8 +26,18 @@ __all__ = [
 CONFIG_ENV_VAR = "EXPO_CATALOG_CONFIG"
 """Environment variable overriding the user configuration file location."""
 
+DEFAULT_DETAIL_RATIO = 0.50
+"""Default fraction of available pane height given to the detail panel."""
+MIN_DETAIL_RATIO = 0.10
+MAX_DETAIL_RATIO = 0.90
+
 _APP_DIR_NAME = "expo-catalog"
 _CONFIG_FILENAME = "config.json"
+
+
+def clamp_detail_ratio(ratio: float) -> float:
+    """Clamp a pane split ratio to ``[MIN_DETAIL_RATIO, MAX_DETAIL_RATIO]``."""
+    return max(MIN_DETAIL_RATIO, min(MAX_DETAIL_RATIO, ratio))
 
 
 @dataclass
@@ -30,6 +45,7 @@ class UserConfig:
     """Persisted user preferences for :class:`expo_catalog.app.CatalogApp`."""
 
     theme: str | None = None
+    detail_ratio: float | None = None
 
 
 def default_config_path() -> Path:
@@ -75,7 +91,11 @@ def load_config(path: str | PathLike[str] | None = None) -> UserConfig:
     raw = _read_raw_dict(_resolve_path(path))
     theme_raw = raw.get("theme")
     theme = theme_raw.strip() if isinstance(theme_raw, str) and theme_raw.strip() else None
-    return UserConfig(theme=theme)
+    ratio_raw = raw.get("detail_ratio")
+    detail_ratio: float | None = None
+    if isinstance(ratio_raw, int | float) and not isinstance(ratio_raw, bool) and math.isfinite(ratio_raw):
+        detail_ratio = clamp_detail_ratio(float(ratio_raw))
+    return UserConfig(theme=theme, detail_ratio=detail_ratio)
 
 
 def save_config(config: UserConfig, path: str | PathLike[str] | None = None) -> bool:
@@ -86,6 +106,10 @@ def save_config(config: UserConfig, path: str | PathLike[str] | None = None) -> 
         payload["theme"] = config.theme
     else:
         payload.pop("theme", None)
+    if config.detail_ratio is not None:
+        payload["detail_ratio"] = round(clamp_detail_ratio(config.detail_ratio), 3)
+    else:
+        payload.pop("detail_ratio", None)
     tmp_path: Path | None = None
     try:
         target.parent.mkdir(parents=True, exist_ok=True)

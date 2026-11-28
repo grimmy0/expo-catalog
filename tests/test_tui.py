@@ -15,8 +15,11 @@ from textual.widgets import DataTable, Input, Static
 from expo_catalog import app as app_module
 from expo_catalog import config, db
 from expo_catalog.app import (
+    DEFAULT_DETAIL_RATIO,
     CatalogApp,
     ColumnWidths,
+    PaneSplitter,
+    compute_detail_height,
     compute_widths,
     danger_cell,
     load_catalog,
@@ -619,6 +622,104 @@ def test_detail_scroll_keys_keep_filter_focus_and_reset_on_site_change(db_path):
             await pilot.press("shift+down", "ctrl+f", "alt+j")
             await pilot.pause()
             assert pane.scroll_y == 0
+
+    run_async(main())
+
+
+def test_compute_detail_height_clamps_and_scales():
+    # Tall terminal: no longer capped at 20 lines, can grow past half the screen.
+    assert compute_detail_height(60, 0.50) == 30
+    assert compute_detail_height(60, 0.80) == 48
+    assert compute_detail_height(60, 0.99) == 54  # clamped to MAX_DETAIL_RATIO (0.90)
+    assert compute_detail_height(60, 0.01) == 6  # clamped to MIN_DETAIL_RATIO / min height
+    # Small terminal: respects minimum table (5) and detail (6) heights.
+    assert compute_detail_height(14, 0.90) == 9
+    assert compute_detail_height(14, 0.10) == 6
+    # Very cramped terminal splits evenly without crashing.
+    assert compute_detail_height(8, 0.50) == 4
+
+
+def test_resizable_panes_keyboard_and_persistence(db_path, tmp_path: Path):
+    cfg_path = tmp_path / "split-config.json"
+
+    async def main():
+        app = CatalogApp(load_catalog(db_path), config_path=cfg_path)
+        async with app.run_test(size=(120, 65)) as pilot:
+            await pilot.pause()
+            pane = app.query_one("#detail-pane", VerticalScroll)
+            splitter = app.query_one("#splitter", PaneSplitter)
+            initial_height = pane.size.height
+            # Tall 65-row terminal gives the detail pane > 20 rows by default.
+            assert initial_height > 20
+            assert splitter.display is True
+
+            # Grow detail pane with alt+up and ctrl+up while filter keeps focus.
+            await pilot.press("alt+up", "ctrl+up")
+            await pilot.pause()
+            grown_height = pane.size.height
+            assert grown_height > initial_height
+            assert isinstance(app.focused, Input)
+
+            # Toggling detail pane hides the splitter and restores the custom height on re-open.
+            await pilot.press("enter")
+            await pilot.pause()
+            assert pane.display is False
+            assert splitter.display is False
+            await pilot.press("enter")
+            await pilot.pause()
+            assert pane.display is True
+            assert splitter.display is True
+            assert pane.size.height == grown_height
+
+            # Shrink detail pane with alt+down.
+            await pilot.press("alt+down")
+            await pilot.pause()
+            shrunk_height = pane.size.height
+            assert shrunk_height < grown_height
+            saved_ratio = config.load_config(cfg_path).detail_ratio
+            assert saved_ratio is not None and saved_ratio > DEFAULT_DETAIL_RATIO
+
+        # Next session restores the persisted split ratio.
+        app2 = CatalogApp(load_catalog(db_path), config_path=cfg_path)
+        async with app2.run_test(size=(120, 65)) as pilot:
+            await pilot.pause()
+            pane2 = app2.query_one("#detail-pane", VerticalScroll)
+            assert pane2.size.height == shrunk_height
+
+            # Reset split back to default with alt+0.
+            await pilot.press("alt+0")
+            await pilot.pause()
+            assert pane2.size.height == initial_height
+            assert config.load_config(cfg_path).detail_ratio == DEFAULT_DETAIL_RATIO
+
+    run_async(main())
+
+
+def test_resizable_panes_mouse_drag_and_reset(db_path, tmp_path: Path):
+    cfg_path = tmp_path / "drag-config.json"
+
+    async def main():
+        app = CatalogApp(load_catalog(db_path), config_path=cfg_path)
+        async with app.run_test(size=(120, 50)) as pilot:
+            await pilot.pause()
+            pane = app.query_one("#detail-pane", VerticalScroll)
+            splitter = app.query_one("#splitter", PaneSplitter)
+            initial_height = pane.size.height
+
+            # Drag the splitter upward by 6 rows to enlarge the detail pane.
+            await pilot.mouse_down(splitter)
+            await pilot.hover(splitter, offset=(0, -6))
+            await pilot.mouse_up(splitter)
+            await pilot.pause()
+            assert pane.size.height == initial_height + 6
+            saved = config.load_config(cfg_path).detail_ratio
+            assert saved is not None and saved > DEFAULT_DETAIL_RATIO
+
+            # Double-click on the splitter resets back to the default split.
+            await pilot.click(splitter, times=2)
+            await pilot.pause()
+            assert pane.size.height == initial_height
+            assert config.load_config(cfg_path).detail_ratio == DEFAULT_DETAIL_RATIO
 
     run_async(main())
 

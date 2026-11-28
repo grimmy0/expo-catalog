@@ -39,36 +39,43 @@ def test_default_config_path_platform_fallbacks(monkeypatch, tmp_path: Path):
 
 def test_load_and_save_round_trip(tmp_path: Path):
     cfg_path = tmp_path / "nested" / "config.json"
-    assert config.load_config(cfg_path) == config.UserConfig(theme=None)
+    assert config.load_config(cfg_path) == config.UserConfig(theme=None, detail_ratio=None)
 
-    assert config.save_config(config.UserConfig(theme="nord"), cfg_path) is True
+    assert config.save_config(config.UserConfig(theme="nord", detail_ratio=0.65), cfg_path) is True
     assert cfg_path.is_file()
-    assert config.load_config(cfg_path) == config.UserConfig(theme="nord")
+    assert config.load_config(cfg_path) == config.UserConfig(theme="nord", detail_ratio=0.65)
 
     # Unknown keys already in the file are preserved on update.
     raw = json.loads(cfg_path.read_text(encoding="utf-8"))
     raw["future_key"] = 42
     cfg_path.write_text(json.dumps(raw), encoding="utf-8")
 
-    assert config.save_config(config.UserConfig(theme="gruvbox"), cfg_path) is True
+    assert config.save_config(config.UserConfig(theme="gruvbox", detail_ratio=0.72), cfg_path) is True
     updated = json.loads(cfg_path.read_text(encoding="utf-8"))
-    assert updated == {"future_key": 42, "theme": "gruvbox"}
+    assert updated == {"detail_ratio": 0.72, "future_key": 42, "theme": "gruvbox"}
 
 
 def test_load_config_tolerates_corrupt_or_wrong_type(tmp_path: Path):
     cfg_path = tmp_path / "config.json"
 
     cfg_path.write_text("{not valid json", encoding="utf-8")
-    assert config.load_config(cfg_path) == config.UserConfig(theme=None)
+    assert config.load_config(cfg_path) == config.UserConfig(theme=None, detail_ratio=None)
 
     cfg_path.write_text('["not", "an", "object"]', encoding="utf-8")
-    assert config.load_config(cfg_path) == config.UserConfig(theme=None)
+    assert config.load_config(cfg_path) == config.UserConfig(theme=None, detail_ratio=None)
 
-    cfg_path.write_text('{"theme": 123}', encoding="utf-8")
-    assert config.load_config(cfg_path) == config.UserConfig(theme=None)
+    cfg_path.write_text('{"theme": 123, "detail_ratio": "big"}', encoding="utf-8")
+    assert config.load_config(cfg_path) == config.UserConfig(theme=None, detail_ratio=None)
 
-    cfg_path.write_text('{"theme": "   "}', encoding="utf-8")
-    assert config.load_config(cfg_path) == config.UserConfig(theme=None)
+    cfg_path.write_text('{"theme": "   ", "detail_ratio": true}', encoding="utf-8")
+    assert config.load_config(cfg_path) == config.UserConfig(theme=None, detail_ratio=None)
+
+    # Out-of-bounds numeric detail_ratio values are clamped safely.
+    cfg_path.write_text('{"detail_ratio": 5.0}', encoding="utf-8")
+    assert config.load_config(cfg_path).detail_ratio == config.MAX_DETAIL_RATIO
+
+    cfg_path.write_text('{"detail_ratio": -1}', encoding="utf-8")
+    assert config.load_config(cfg_path).detail_ratio == config.MIN_DETAIL_RATIO
 
 
 def test_save_config_tolerates_unwritable_path(tmp_path: Path):

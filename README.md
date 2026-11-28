@@ -131,14 +131,16 @@ it needs a source checkout: an editable install (`uv tool install -e .`) or
 | `PageUp` / `PageDown` | page through the table |
 | `Shift+↑` / `Shift+↓`, `alt+k` / `alt+j` | scroll the detail panel (the filter keeps focus) |
 | `ctrl+b` / `ctrl+f`, `alt+u` / `alt+d` | page the detail panel up / down |
+| `alt+↑` / `alt+↓`, `ctrl+↑` / `ctrl+↓` | resize the table / detail panes (or drag the divider with the mouse) |
+| `alt+0` | reset pane split to 50/50 (or double-click the divider) |
 | `Enter` | toggle the detail panel |
 | `Esc` | clear the filter; quit when it is already empty |
 | `ctrl+r` | show / hide removed and unverified sites |
-| `ctrl+p` | command palette (change theme, screenshot, key help) |
+| `ctrl+p` | command palette (change theme, resize panes, screenshot, key help) |
 | `ctrl+q` | quit |
 | `F1` / `?` | help |
 
-Theme selections made in the command palette are saved to
+Theme selections and custom pane split ratios are saved to
 `~/.config/expo-catalog/config.json` (`$XDG_CONFIG_HOME`, `~/Library/Application Support`
 on macOS, `%APPDATA%` on Windows, or `$EXPO_CATALOG_CONFIG`) and restored on
 the next launch.
@@ -386,7 +388,7 @@ expo-catalog/
 ├── src/expo_catalog/
 │   ├── __init__.py   # `expo-catalog` entry point
 │   ├── app.py        # Textual app (table, filter, detail panel)
-│   ├── config.py     # persisted user preferences (theme)
+│   ├── config.py     # persisted user preferences (theme, pane split)
 │   ├── db.py         # SQLite schema + read/insert helpers
 │   ├── fuzzy.py      # fzf-style matcher
 │   ├── labels.py     # Type / Space column labels
