@@ -6,7 +6,7 @@ import argparse
 import sqlite3
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from importlib import metadata
 from os import PathLike
@@ -14,14 +14,17 @@ from pathlib import Path
 
 from rich.text import Text
 from textual import events
-from textual.app import App, ComposeResult
+from textual.app import App, ComposeResult, SystemCommand
 from textual.binding import Binding
 from textual.containers import VerticalScroll
-from textual.screen import ModalScreen
+from textual.message import Message
+from textual.screen import ModalScreen, Screen
 from textual.timer import Timer
+from textual.widget import Widget
 from textual.widgets import DataTable, Footer, Header, Input, Static
 
 from expo_catalog import config, db
+from expo_catalog.config import DEFAULT_DETAIL_RATIO, MAX_DETAIL_RATIO, MIN_DETAIL_RATIO, clamp_detail_ratio
 from expo_catalog.db import Site
 from expo_catalog.fuzzy import rank
 from expo_catalog.labels import SPACE_WIDTH, TYPE_WIDTH, clip, space_label, type_label
@@ -29,12 +32,17 @@ from expo_catalog.query import parse_query
 
 __all__ = [
     "COLUMNS",
+    "DEFAULT_DETAIL_RATIO",
     "HIDDEN_STATUSES",
+    "MAX_DETAIL_RATIO",
+    "MIN_DETAIL_RATIO",
     "PLACEHOLDER",
     "Catalog",
     "CatalogApp",
     "ColumnWidths",
+    "PaneSplitter",
     "build_parser",
+    "compute_detail_height",
     "compute_widths",
     "danger_cell",
     "load_catalog",
@@ -61,6 +69,7 @@ HELP_TEXT = (
     "faction:angel name:den ewar:web status:removed · !space:null negates\n"
     "↑/↓ or ctrl+k/ctrl+j move · PgUp/PgDn page · Enter toggles details\n"
     "Shift+↑/↓ or alt+k/j scroll details · ctrl+b/f or alt+u/d page details\n"
+    "alt+↑/↓ or ctrl+↑/↓ resize panes (or drag divider) · alt+0 resets split\n"
     "ctrl+r shows/hides removed + unverified sites (hidden by default)\n"
     "Esc clears the filter (or quits when empty) · ctrl+q quits · F1 / ? help\n"
     "Data: EVE University wiki (CC BY-SA 4.0) · unofficial, not affiliated with CCP"
@@ -109,6 +118,116 @@ _TABLE_CHROME = 4  # 1-col margin on each side + vertical scrollbar
 _NAME_MIN = 34
 _NAME_MAX = 49  # longest in-game site name
 _DETAIL_SCROLL_STEP = 3  # lines per shift+up/down or alt+k/j press
+_DETAIL_RATIO_STEP = 0.05  # pane resize step per keypress
+_MIN_TABLE_HEIGHT = 5
+_MIN_DETAIL_HEIGHT = 6
+_PANE_CHROME_ROWS = 7  # Header (1) + Input (3) + status (1) + splitter (1) + Footer (1)
+
+
+def _detail_height_bounds(available_height: int) -> tuple[int, int]:
+    """Return ``(min_detail, max_detail)`` row bounds for ``available_height`` shared rows."""
+    if available_height <= 0:
+        return _MIN_DETAIL_HEIGHT, _MIN_DETAIL_HEIGHT
+    if available_height < _MIN_TABLE_HEIGHT + _MIN_DETAIL_HEIGHT:
+        half = max(3, available_height // 2)
+        return half, half
+    return _MIN_DETAIL_HEIGHT, available_height - _MIN_TABLE_HEIGHT
+
+
+def compute_detail_height(available_height: int, ratio: float) -> int:
+    """Compute the detail pane row height for ``available_height`` rows shared with the table."""
+    min_h, max_h = _detail_height_bounds(available_height)
+    if min_h == max_h:
+        return min_h
+    desired = round(available_height * clamp_detail_ratio(ratio))
+    return max(min_h, min(max_h, desired))
+
+
+class PaneSplitter(Widget):
+    """Draggable horizontal divider between the site table and the detail panel."""
+
+    can_focus = False
+
+    DEFAULT_CSS = """
+    PaneSplitter {
+        height: 1;
+        width: 1fr;
+        color: $primary;
+        background: $surface;
+    }
+    PaneSplitter:hover {
+        color: $accent;
+        background: $panel;
+    }
+    PaneSplitter.-dragging {
+        color: $accent;
+        background: $primary-muted;
+    }
+    """
+
+    class DragStarted(Message):
+        """Sent when the user presses the mouse button on the splitter."""
+
+        def __init__(self, screen_y: int) -> None:
+            super().__init__()
+            self.screen_y = screen_y
+
+    class DragMoved(Message):
+        """Sent as the user drags the splitter vertically."""
+
+        def __init__(self, screen_y: int) -> None:
+            super().__init__()
+            self.screen_y = screen_y
+
+    class DragEnded(Message):
+        """Sent when the user releases the splitter after dragging."""
+
+    class Reset(Message):
+        """Sent on double-click to restore the default pane split."""
+
+    def __init__(self, *, id: str | None = None) -> None:
+        super().__init__(id=id)
+        self._dragging = False
+        self.tooltip = "Drag to resize panes (double-click to reset · alt+↑/↓)"
+
+    def render(self) -> Text:
+        width = max(self.size.width, 1)
+        grip = " ⋯ "
+        if width <= len(grip) + 2:
+            return Text("─" * width)
+        side = width - len(grip)
+        left = side // 2
+        right = side - left
+        return Text("─" * left + grip + "─" * right)
+
+    def on_mouse_down(self, event: events.MouseDown) -> None:
+        if event.button != 1:
+            return
+        event.stop()
+        self._dragging = True
+        self.add_class("-dragging")
+        self.capture_mouse()
+        self.post_message(self.DragStarted(event.screen_y))
+
+    def on_mouse_move(self, event: events.MouseMove) -> None:
+        if not self._dragging:
+            return
+        event.stop()
+        self.post_message(self.DragMoved(event.screen_y))
+
+    def on_mouse_up(self, event: events.MouseUp) -> None:
+        if not self._dragging:
+            return
+        event.stop()
+        self._dragging = False
+        self.remove_class("-dragging")
+        self.release_mouse()
+        self.post_message(self.DragEnded())
+
+    def on_click(self, event: events.Click) -> None:
+        if event.button == 1 and event.chain >= 2:
+            event.stop()
+            self.post_message(self.Reset())
 
 
 @dataclass(frozen=True, slots=True)
@@ -253,6 +372,7 @@ class CatalogApp(App[None]):
     }
     #table {
         height: 1fr;
+        min-height: 5;
         margin: 0 1;
     }
     #status {
@@ -262,11 +382,9 @@ class CatalogApp(App[None]):
         color: $text-muted;
     }
     #detail-pane {
-        height: 40%;
-        min-height: 6;
-        max-height: 20;
+        height: 50%;
+        min-height: 3;
         padding: 0 2;
-        border-top: solid $primary;
         background: $surface;
     }
     #detail {
@@ -288,6 +406,9 @@ class CatalogApp(App[None]):
         Binding("shift+down,alt+j", "detail_scroll_down", "Scroll detail", key_display="⇧↑/↓", priority=True),
         Binding("ctrl+b,alt+u", "detail_page_up", "Detail page up", show=False, priority=True),
         Binding("ctrl+f,alt+d", "detail_page_down", "Detail page down", show=False, priority=True),
+        Binding("alt+up,ctrl+up", "grow_detail", "Resize panes", key_display="alt+↑/↓", priority=True),
+        Binding("alt+down,ctrl+down", "shrink_detail", "Shrink detail pane", show=False, priority=True),
+        Binding("alt+0", "reset_pane_split", "Reset pane split", show=False, priority=True),
         Binding("f1,question_mark", "help", "Help", key_display="F1", priority=True),
         Binding(
             "ctrl+r",
@@ -307,9 +428,12 @@ class CatalogApp(App[None]):
             "detail_page_up",
             "detail_scroll_down",
             "detail_scroll_up",
+            "grow_detail",
             "help",
             "page_down",
             "page_up",
+            "reset_pane_split",
+            "shrink_detail",
             "toggle_detail",
             "toggle_hidden",
         }
@@ -343,6 +467,11 @@ class CatalogApp(App[None]):
         """Whether sites with a status in :data:`HIDDEN_STATUSES` are listed (toggled by ctrl+r)."""
         self._table_built = False
         self._shown_site_id: int | None = None
+        self.detail_ratio: float = (
+            self._user_config.detail_ratio if self._user_config.detail_ratio is not None else DEFAULT_DETAIL_RATIO
+        )
+        self._drag_origin_y: int = 0
+        self._drag_origin_height: int = 0
         self._widths = compute_widths(120)
         self._resize_timer: Timer | None = None
         self._row_cache: dict[int, tuple[Text, ...]] = {}
@@ -358,6 +487,29 @@ class CatalogApp(App[None]):
         self._user_config.theme = new_theme
         config.save_config(self._user_config, self._config_path)
 
+    def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:
+        yield from super().get_system_commands(screen)
+        yield SystemCommand(
+            "Grow detail pane",
+            "Make the bottom detail panel taller (alt+up / ctrl+up)",
+            self.action_grow_detail,
+        )
+        yield SystemCommand(
+            "Shrink detail pane",
+            "Make the bottom detail panel shorter (alt+down / ctrl+down)",
+            self.action_shrink_detail,
+        )
+        yield SystemCommand(
+            "Reset pane split",
+            "Restore the default 50/50 split between table and detail panel (alt+0)",
+            self.action_reset_pane_split,
+        )
+        yield SystemCommand(
+            "Toggle detail pane",
+            "Show or hide the bottom detail panel (Enter)",
+            self.action_toggle_detail,
+        )
+
     # -- layout -----------------------------------------------------------
 
     def compose(self) -> ComposeResult:
@@ -365,6 +517,7 @@ class CatalogApp(App[None]):
         yield Input(placeholder=PLACEHOLDER, id="filter")
         yield DataTable(id="table", cursor_type="row", zebra_stripes=True)
         yield Static("", id="status")
+        yield PaneSplitter(id="splitter")
         with VerticalScroll(id="detail-pane"):
             yield Static("", id="detail", markup=False)
         yield Footer()
@@ -378,8 +531,25 @@ class CatalogApp(App[None]):
         table.add_column("Enemies", key="enemies")
         table.add_column("Min ship", key="min_ship")
         self._widths = compute_widths(self.size.width or 120)
+        self._apply_pane_layout()
         self._apply_filter("")
         self.query_one("#filter", Input).focus()
+
+    def _available_pane_height(self) -> int:
+        height = self.size.height or 40
+        return max(0, height - _PANE_CHROME_ROWS)
+
+    def _apply_pane_layout(self) -> None:
+        pane = self.query_one("#detail-pane", VerticalScroll)
+        if not pane.display:
+            return
+        pane.styles.height = compute_detail_height(self._available_pane_height(), self.detail_ratio)
+
+    def _save_detail_ratio(self) -> None:
+        if not self._persist_config:
+            return
+        self._user_config.detail_ratio = round(clamp_detail_ratio(self.detail_ratio), 3)
+        config.save_config(self._user_config, self._config_path)
 
     # -- data -------------------------------------------------------------
 
@@ -459,10 +629,37 @@ class CatalogApp(App[None]):
         self._show_detail(event.cursor_row)
 
     def on_resize(self, event: events.Resize) -> None:
+        self._apply_pane_layout()
         # Debounce: terminals emit a burst of resizes while dragging.
         if self._resize_timer is not None:
             self._resize_timer.stop()
         self._resize_timer = self.set_timer(0.15, self._fit_columns)
+
+    def on_pane_splitter_drag_started(self, event: PaneSplitter.DragStarted) -> None:
+        pane = self.query_one("#detail-pane", VerticalScroll)
+        self._drag_origin_y = event.screen_y
+        self._drag_origin_height = pane.size.height or compute_detail_height(
+            self._available_pane_height(), self.detail_ratio
+        )
+
+    def on_pane_splitter_drag_moved(self, event: PaneSplitter.DragMoved) -> None:
+        pane = self.query_one("#detail-pane", VerticalScroll)
+        if not pane.display:
+            return
+        available = self._available_pane_height()
+        if available <= 0:
+            return
+        min_h, max_h = _detail_height_bounds(available)
+        target = self._drag_origin_height + (self._drag_origin_y - event.screen_y)
+        clamped = max(min_h, min(max_h, target))
+        self.detail_ratio = clamp_detail_ratio(clamped / available)
+        pane.styles.height = clamped
+
+    def on_pane_splitter_drag_ended(self, event: PaneSplitter.DragEnded) -> None:
+        self._save_detail_ratio()
+
+    def on_pane_splitter_reset(self, event: PaneSplitter.Reset) -> None:
+        self.action_reset_pane_split()
 
     def _fit_columns(self) -> None:
         """Re-clip the content columns if the terminal width changed."""
@@ -511,9 +708,44 @@ class CatalogApp(App[None]):
         if pane.display:
             pane.scroll_page_down(animate=False)
 
+    def _resize_detail_by(self, direction: int) -> None:
+        pane = self.query_one("#detail-pane", VerticalScroll)
+        if not pane.display:
+            return
+        available = self._available_pane_height()
+        if available <= 0:
+            return
+        min_h, max_h = _detail_height_bounds(available)
+        current = compute_detail_height(available, self.detail_ratio)
+        step = max(1, round(available * _DETAIL_RATIO_STEP))
+        updated = max(min_h, min(max_h, current + direction * step))
+        if updated == current:
+            return
+        self.detail_ratio = clamp_detail_ratio(updated / available)
+        pane.styles.height = updated
+        self._save_detail_ratio()
+
+    def action_grow_detail(self) -> None:
+        self._resize_detail_by(1)
+
+    def action_shrink_detail(self) -> None:
+        self._resize_detail_by(-1)
+
+    def action_reset_pane_split(self) -> None:
+        pane = self.query_one("#detail-pane", VerticalScroll)
+        if not pane.display:
+            return
+        self.detail_ratio = DEFAULT_DETAIL_RATIO
+        self._apply_pane_layout()
+        self._save_detail_ratio()
+
     def action_toggle_detail(self) -> None:
         pane = self.query_one("#detail-pane", VerticalScroll)
+        splitter = self.query_one("#splitter", PaneSplitter)
         pane.display = not pane.display
+        splitter.display = pane.display
+        if pane.display:
+            self._apply_pane_layout()
 
     def action_toggle_hidden(self) -> None:
         self.show_hidden = not self.show_hidden

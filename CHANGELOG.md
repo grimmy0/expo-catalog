@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Resizable table and detail panes via mouse dragging on the divider bar
+  (double-click to reset) or keyboard shortcuts (`alt+↑`/`alt+↓`,
+  `ctrl+↑`/`ctrl+↓`, `alt+0`, and command palette entries), removing the
+  20-line height cap and persisting the chosen split ratio in the user config.
 - Keyboard shortcuts to scroll the detail panel without leaving the filter
   input (`Shift+↑`/`Shift+↓` or `alt+k`/`alt+j` to scroll, `ctrl+b`/`ctrl+f`
   or `alt+u`/`alt+d` to page), plus automatic scroll reset when selecting a
