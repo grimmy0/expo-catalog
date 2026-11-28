@@ -60,6 +60,7 @@ HELP_TEXT = (
     "Field terms narrow first: space:c3 type:relic danger:<=3 danger:2-4 ship:frig\n"
     "faction:angel name:den ewar:web status:removed · !space:null negates\n"
     "↑/↓ or ctrl+k/ctrl+j move · PgUp/PgDn page · Enter toggles details\n"
+    "Shift+↑/↓ or alt+k/j scroll details · ctrl+b/f or alt+u/d page details\n"
     "ctrl+r shows/hides removed + unverified sites (hidden by default)\n"
     "Esc clears the filter (or quits when empty) · ctrl+q quits · F1 / ? help\n"
     "Data: EVE University wiki (CC BY-SA 4.0) · unofficial, not affiliated with CCP"
@@ -107,6 +108,7 @@ _CELL_PADDING = 2  # DataTable default cell_padding=1 on both sides
 _TABLE_CHROME = 4  # 1-col margin on each side + vertical scrollbar
 _NAME_MIN = 34
 _NAME_MAX = 49  # longest in-game site name
+_DETAIL_SCROLL_STEP = 3  # lines per shift+up/down or alt+k/j press
 
 
 @dataclass(frozen=True, slots=True)
@@ -282,6 +284,10 @@ class CatalogApp(App[None]):
         Binding("ctrl+j", "cursor_down", "Down", show=False, priority=True),
         Binding("pageup", "page_up", "Page up", show=False),
         Binding("pagedown", "page_down", "Page down", show=False),
+        Binding("shift+up,alt+k", "detail_scroll_up", "Scroll detail up", show=False, priority=True),
+        Binding("shift+down,alt+j", "detail_scroll_down", "Scroll detail", key_display="⇧↑/↓", priority=True),
+        Binding("ctrl+b,alt+u", "detail_page_up", "Detail page up", show=False, priority=True),
+        Binding("ctrl+f,alt+d", "detail_page_down", "Detail page down", show=False, priority=True),
         Binding("f1,question_mark", "help", "Help", key_display="F1", priority=True),
         Binding(
             "ctrl+r",
@@ -297,6 +303,10 @@ class CatalogApp(App[None]):
             "clear_or_quit",
             "cursor_down",
             "cursor_up",
+            "detail_page_down",
+            "detail_page_up",
+            "detail_scroll_down",
+            "detail_scroll_up",
             "help",
             "page_down",
             "page_up",
@@ -332,6 +342,7 @@ class CatalogApp(App[None]):
         self.show_hidden = show_hidden
         """Whether sites with a status in :data:`HIDDEN_STATUSES` are listed (toggled by ctrl+r)."""
         self._table_built = False
+        self._shown_site_id: int | None = None
         self._widths = compute_widths(120)
         self._resize_timer: Timer | None = None
         self._row_cache: dict[int, tuple[Text, ...]] = {}
@@ -423,13 +434,21 @@ class CatalogApp(App[None]):
 
     def _show_detail(self, row_index: int) -> None:
         detail = self.query_one("#detail", Static)
+        pane = self.query_one("#detail-pane", VerticalScroll)
         if 0 <= row_index < len(self.filtered):
             site = self.filtered[row_index]
             detail.update(render_detail(site, self.catalog.enemies.get(site.id, [])))
+            if site.id != self._shown_site_id:
+                self._shown_site_id = site.id
+                pane.scroll_home(animate=False)
         elif self.filtered:
+            self._shown_site_id = None
             detail.update("")
+            pane.scroll_home(animate=False)
         else:
+            self._shown_site_id = None
             detail.update(Text("No sites match the filter.", style="dim italic"))
+            pane.scroll_home(animate=False)
 
     # -- events -----------------------------------------------------------
 
@@ -471,6 +490,26 @@ class CatalogApp(App[None]):
 
     def action_page_down(self) -> None:
         self.query_one("#table", DataTable).action_page_down()
+
+    def action_detail_scroll_up(self) -> None:
+        pane = self.query_one("#detail-pane", VerticalScroll)
+        if pane.display:
+            pane.scroll_relative(y=-_DETAIL_SCROLL_STEP, animate=False)
+
+    def action_detail_scroll_down(self) -> None:
+        pane = self.query_one("#detail-pane", VerticalScroll)
+        if pane.display:
+            pane.scroll_relative(y=_DETAIL_SCROLL_STEP, animate=False)
+
+    def action_detail_page_up(self) -> None:
+        pane = self.query_one("#detail-pane", VerticalScroll)
+        if pane.display:
+            pane.scroll_page_up(animate=False)
+
+    def action_detail_page_down(self) -> None:
+        pane = self.query_one("#detail-pane", VerticalScroll)
+        if pane.display:
+            pane.scroll_page_down(animate=False)
 
     def action_toggle_detail(self) -> None:
         pane = self.query_one("#detail-pane", VerticalScroll)

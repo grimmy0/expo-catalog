@@ -529,6 +529,100 @@ def test_unknown_saved_theme_falls_back_to_default(db_path, tmp_path: Path):
     run_async(main())
 
 
+def test_detail_scroll_keys_keep_filter_focus_and_reset_on_site_change(db_path):
+    # Give the first site enough enemy rows so #detail-pane overflows vertically.
+    conn = db.connect(db_path, readonly=False)
+    site_id = conn.execute("SELECT id FROM sites WHERE name = 'Angel Hidden Hideaway'").fetchone()["id"]
+    for i in range(1, 35):
+        db.insert_enemy(
+            conn,
+            site_id,
+            {
+                "wave": f"Wave {i}",
+                "ship_class": "frigate",
+                "count_min": 2,
+                "count_max": 4,
+                "name": f"Gistii Raider {i}",
+                "tier": None,
+                "ewar": "web",
+            },
+        )
+    conn.commit()
+    conn.close()
+
+    async def main():
+        app = CatalogApp(load_catalog(db_path))
+        async with app.run_test(size=(120, 30)) as pilot:
+            await pilot.pause()
+            pane = app.query_one("#detail-pane", VerticalScroll)
+            assert pane.max_scroll_y > 0
+            assert pane.scroll_y == 0
+            assert isinstance(app.focused, Input)
+
+            # shift+down / shift+up scroll the detail pane without moving focus off #filter.
+            await pilot.press("shift+down")
+            await pilot.pause()
+            after_down = pane.scroll_y
+            assert after_down > 0
+            assert isinstance(app.focused, Input)
+
+            await pilot.press("alt+j")
+            await pilot.pause()
+            assert pane.scroll_y > after_down
+
+            await pilot.press("shift+up")
+            await pilot.pause()
+            assert pane.scroll_y == after_down
+
+            await pilot.press("alt+k")
+            await pilot.pause()
+            assert pane.scroll_y == 0
+
+            # Page scroll shortcuts: ctrl+f / ctrl+b and alt+d / alt+u.
+            await pilot.press("ctrl+f")
+            await pilot.pause()
+            after_page = pane.scroll_y
+            assert after_page > after_down
+            assert isinstance(app.focused, Input)
+
+            await pilot.press("ctrl+b")
+            await pilot.pause()
+            assert pane.scroll_y == 0
+
+            await pilot.press("alt+d")
+            await pilot.pause()
+            assert pane.scroll_y > 0
+
+            # Switching to a different site resets the detail scroll to the top.
+            await pilot.press("down")
+            await pilot.pause()
+            assert pane.scroll_y == 0
+
+            # Scroll back down on first site, hide detail pane, and confirm scroll keys are no-ops.
+            await pilot.press("up")
+            await pilot.pause()
+            await pilot.press("enter")
+            await pilot.pause()
+            assert pane.display is False
+            await pilot.press("shift+down", "ctrl+f")
+            await pilot.pause()
+            assert pane.display is False
+            assert pane.scroll_y == 0
+
+            # Re-open detail pane, open command palette, confirm scroll keys are ignored inside modal.
+            await pilot.press("enter")
+            await pilot.pause()
+            assert pane.display is True
+            await pilot.press("ctrl+p")
+            await pilot.pause()
+            assert isinstance(app.screen, CommandPalette)
+            await pilot.press("shift+down", "ctrl+f", "alt+j")
+            await pilot.pause()
+            assert pane.scroll_y == 0
+
+    run_async(main())
+
+
 async def type_text(pilot, text: str) -> None:
     """Type ``text`` into the focused Input one character at a time."""
     await pilot.press(*text)

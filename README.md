@@ -129,6 +129,8 @@ it needs a source checkout: an editable install (`uv tool install -e .`) or
 | type | filter the table live |
 | `↑` / `↓`, `ctrl+k` / `ctrl+j` | move the highlighted row (the filter keeps focus) |
 | `PageUp` / `PageDown` | page through the table |
+| `Shift+↑` / `Shift+↓`, `alt+k` / `alt+j` | scroll the detail panel (the filter keeps focus) |
+| `ctrl+b` / `ctrl+f`, `alt+u` / `alt+d` | page the detail panel up / down |
 | `Enter` | toggle the detail panel |
 | `Esc` | clear the filter; quit when it is already empty |
 | `ctrl+r` | show / hide removed and unverified sites |
