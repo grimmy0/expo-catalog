@@ -84,6 +84,39 @@ _DANGER_STYLES: dict[int, str] = {
     5: "bold #f85149",
 }
 
+_STATUS_STYLES: dict[str, str] = {
+    "removed": "bold red",
+    "unverified": "bold yellow",
+    "event": "bold magenta",
+}
+
+_SHIP_CLASS_STYLES: dict[str, str] = {
+    "frigate": "green",
+    "destroyer": "green",
+    "drone": "green",
+    "fighter": "green",
+    "industrial": "green",
+    "cruiser": "yellow",
+    "battlecruiser": "yellow",
+    "battleship": "red",
+    "sentry": "red",
+    "carrier": "bold magenta",
+    "dreadnought": "bold magenta",
+    "supercarrier": "bold magenta",
+    "titan": "bold magenta",
+}
+
+_TIER_STYLES: dict[str, str] = {
+    "elite": "cyan",
+    "commander": "bold magenta",
+    "overseer": "bold magenta",
+    "officer": "bold magenta",
+}
+
+_HIGH_THREAT_EWAR: tuple[str, ...] = ("scram", "point", "disrupt", "neut", "ecm")
+_JUNK_EWAR_TOKENS: frozenset[str] = frozenset({"no", "none", "-", "n/a"})
+_MAX_NAME_ALIGN_WIDTH = 42
+
 _CATEGORY_LABELS: dict[str, str] = {
     "combat_ded": "Combat (DED rated)",
     "combat_unrated": "Combat (unrated complex)",
@@ -281,57 +314,181 @@ def _count(row: sqlite3.Row) -> str:
     return f"{lo}-{hi}"
 
 
-def render_detail(site: Site, enemies: list[sqlite3.Row]) -> Text:
-    """Full record for the detail panel."""
-    out = Text()
-    out.append(site.name, style="bold underline")
-    out.append("\n")
+def _clean_ewar(raw: str | None) -> str:
+    """Normalise an EWAR note and drop scraped placeholder tokens such as ``no``."""
+    if not raw:
+        return ""
+    tokens = [tok.strip() for tok in raw.split(",")]
+    cleaned = [tok for tok in tokens if tok and tok.lower() not in _JUNK_EWAR_TOKENS]
+    return ", ".join(cleaned)
 
-    def field(label: str, value: object, *, style: str | None = None) -> None:
-        shown = "—" if value in (None, "") else str(value)
+
+def _ewar_style(ewar: str) -> str:
+    """Highlight tackle, neut and ECM warnings more strongly than softer EWAR."""
+    lower = ewar.lower()
+    if any(threat in lower for threat in _HIGH_THREAT_EWAR):
+        return "bold red"
+    return "yellow"
+
+
+def _split_wave(wave: str | None) -> tuple[str | None, str | None]:
+    """Split ``'Section / Wave'`` labels into ``(section, subwave)``."""
+    if not wave or not wave.strip():
+        return None, None
+    text = wave.strip()
+    if " / " in text:
+        section, subwave = text.split(" / ", 1)
+        return section.strip() or None, subwave.strip() or None
+    return None, text
+
+
+def _group_enemy_waves(
+    enemies: Sequence[sqlite3.Row],
+) -> list[tuple[str | None, str | None, list[sqlite3.Row]]]:
+    """Group consecutive enemy rows sharing the same ``(section, subwave)`` header."""
+    groups: list[tuple[str | None, str | None, list[sqlite3.Row]]] = []
+    for row in enemies:
+        section, subwave = _split_wave(row["wave"])
+        if groups and groups[-1][0] == section and groups[-1][1] == subwave:
+            groups[-1][2].append(row)
+        else:
+            groups.append((section, subwave, [row]))
+    return groups
+
+
+def _enemy_label_width(row: sqlite3.Row) -> int:
+    width = len(row["name"]) if row["name"] else 0
+    if row["tier"]:
+        width += (1 if row["name"] else 0) + len(row["tier"]) + 2  # "[tier]"
+    return width
+
+
+def render_detail(site: Site, enemies: list[sqlite3.Row]) -> Text:
+    """Full record for the detail panel with grouped sections, aligned waves and semantic colours."""
+    out = Text()
+    out.append(site.name, style="bold cyan")
+    if site.status in _STATUS_STYLES:
+        out.append(f"  [{site.status}]", style=_STATUS_STYLES[site.status])
+    out.append("\n\n")
+
+    def field(label: str, value: object, *, style: str | None = None, optional: bool = False) -> None:
+        empty = value in (None, "")
+        if empty and optional:
+            return
+        shown = "—" if empty else str(value)
         out.append(f"{label:<12}", style="bold dim")
-        out.append(shown, style=style)
+        out.append(shown, style="dim" if empty else style)
         out.append("\n")
 
+    # -- identity & location ----------------------------------------------
     kind = _CATEGORY_LABELS.get(site.category, site.category.replace("_", " ").title())
-    probe = "Signature (must be probed down)" if site.is_signature else "Anomaly / beacon (shows on the scanner)"
+    probe = "Signature (must be probed down)" if site.is_signature else "Anomaly / beacon (shows on scanner)"
     field("Type", kind)
-    field("Scan group", site.scan_group)
-    field("Probe", probe)
-    field("Space", site.space)
-    field("Faction", site.faction)
-    field("Rating", site.rating)
+    out.append(f"{'Scanner':<12}", style="bold dim")
+    out.append(site.scan_group)
+    out.append(f" · {probe}", style="dim")
+    out.append("\n")
+    field("Space", site.space, style="cyan")
+    field("Faction", site.faction, optional=True)
+    field("Rating", site.rating, optional=True)
+    if site.status != "active":
+        field("Status", site.status, style=_STATUS_STYLES.get(site.status))
+
+    # -- threat & ship requirements ---------------------------------------
+    out.append("\n")
     out.append(f"{'Danger':<12}", style="bold dim")
     out.append_text(danger_cell(site.danger, site.danger_label))
     out.append("\n")
-    field("Enemies", site.enemies)
-    field("Min ship", site.min_ship)
-    field("Ship limit", site.ship_limit)
-    field("EWAR", site.ewar)
-    field("Status", site.status)
-    field("Escalation", site.escalation)
-    field("Loot", site.loot_note)
+    field("Min ship", site.min_ship, style="bold cyan")
+    field("Ship limit", site.ship_limit, style="yellow", optional=True)
+    site_ewar = _clean_ewar(site.ewar)
+    if site_ewar:
+        field("EWAR", site_ewar, style=_ewar_style(site_ewar))
+    enemies_style = "dim" if site.enemies.strip().lower() == "none" else None
+    field("Enemies", site.enemies, style=enemies_style)
+
+    # -- escalation & loot ------------------------------------------------
+    if site.escalation or site.loot_note:
+        out.append("\n")
+        field("Escalation", site.escalation, style="magenta", optional=True)
+        field("Loot", site.loot_note, style="green", optional=True)
+
+    # -- description & source ---------------------------------------------
     if site.description:
         out.append("\n")
         out.append(site.description.strip())
         out.append("\n")
     if site.source_url:
-        out.append(f"{'Source':<12}", style="bold dim")
-        out.append(site.source_url, style="underline")
         out.append("\n")
+        out.append(f"{'Source':<12}", style="bold dim")
+        out.append(site.source_url, style="blue underline")
+        out.append("\n")
+
+    # -- grouped & aligned enemy waves ------------------------------------
     if enemies:
-        out.append("\nEnemy waves\n", style="bold")
-        for row in enemies:
-            wave = row["wave"] or "-"
-            parts = [f"  {wave:<10}", f"{_count(row):>5} ", f"{row['ship_class']:<14}"]
-            if row["name"]:
-                parts.append(f" {row['name']}")
-            if row["tier"]:
-                parts.append(f" [{row['tier']}]")
-            if row["ewar"]:
-                parts.append(f"  EWAR: {row['ewar']}")
-            out.append("".join(parts).rstrip())
-            out.append("\n")
+        out.append("\n")
+        out.append("Enemy waves\n", style="bold")
+        out.append("───────────\n", style="dim")
+        count_w = max((len(_count(row)) for row in enemies), default=0)
+        class_w = max((len(row["ship_class"]) for row in enemies), default=0)
+        has_any_ewar = any(_clean_ewar(row["ewar"]) for row in enemies)
+        name_w = (
+            min(max((_enemy_label_width(row) for row in enemies), default=0), _MAX_NAME_ALIGN_WIDTH)
+            if has_any_ewar
+            else 0
+        )
+
+        current_section: str | None = None
+        for section, subwave, group_rows in _group_enemy_waves(enemies):
+            just_printed_section = False
+            if section is not None and section != current_section:
+                out.append("\n")
+                out.append(section, style="bold cyan")
+                out.append("\n")
+                current_section = section
+                just_printed_section = True
+            elif section is None:
+                current_section = None
+
+            if subwave is not None:
+                if not just_printed_section:
+                    out.append("\n")
+                wave_indent = "  " if section is not None else ""
+                wave_style = "dim" if subwave.lower().startswith("table ") else "bold"
+                out.append(f"{wave_indent}{subwave}\n", style=wave_style)
+
+            row_indent = "    " if (section is not None and subwave is not None) else "  "
+            for row in group_rows:
+                row_ewar = _clean_ewar(row["ewar"])
+                has_tail = bool(row["name"] or row["tier"] or row_ewar)
+                out.append(row_indent)
+                if count_w > 0:
+                    cnt = _count(row)
+                    out.append(f"{cnt:>{count_w}}", style="bold" if cnt else "dim")
+                    out.append("  ")
+                ship_class = row["ship_class"]
+                cls_style = _SHIP_CLASS_STYLES.get(ship_class, "")
+                out.append(f"{ship_class:<{class_w}}" if has_tail else ship_class, style=cls_style)
+                label_chars = 0
+                if row["name"]:
+                    out.append("  ")
+                    out.append(row["name"])
+                    label_chars += len(row["name"])
+                if row["tier"]:
+                    out.append(" " if row["name"] else "  ")
+                    badge = f"[{row['tier']}]"
+                    out.append(badge, style=_TIER_STYLES.get(row["tier"].lower(), "cyan"))
+                    label_chars += (1 if row["name"] else 0) + len(badge)
+                if row_ewar:
+                    if row["name"] or row["tier"]:
+                        pad = max(2, name_w - label_chars + 2)
+                    else:
+                        pad = (name_w + 4) if name_w > 0 else 2
+                    out.append(" " * pad)
+                    out.append("EWAR: ", style="dim")
+                    out.append(row_ewar, style=_ewar_style(row_ewar))
+                out.append("\n")
+
     out.rstrip()
     return out
 

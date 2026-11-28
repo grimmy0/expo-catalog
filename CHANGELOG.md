@@ -20,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Persist the selected Textual theme across sessions in the user config file
   (`~/.config/expo-catalog/config.json` / `$EXPO_CATALOG_CONFIG`).
 
+### Changed
+
+- Redesigned the detail panel for readability: grouped metadata sections with
+  blank-line spacing and semantic colours, suppressed empty optional rows and
+  stray `EWAR: no` artifacts, separated descriptions from source links, and
+  grouped enemy waves by room/wave with dynamic column alignment and
+  hull-class/tier/EWAR colouring.
+
 ### Fixed
 
 - `Enter` (and other priority shortcuts) no longer get intercepted by the main

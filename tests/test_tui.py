@@ -23,6 +23,7 @@ from expo_catalog.app import (
     compute_widths,
     danger_cell,
     load_catalog,
+    render_detail,
     space_label,
     type_label,
 )
@@ -722,6 +723,127 @@ def test_resizable_panes_mouse_drag_and_reset(db_path, tmp_path: Path):
             assert config.load_config(cfg_path).detail_ratio == DEFAULT_DETAIL_RATIO
 
     run_async(main())
+
+
+def test_render_detail_groups_and_aligns_enemy_waves_with_colors():
+    site = make_site(
+        name="Drone Horde",
+        category="combat_anomaly",
+        scan_group="Combat Anomaly",
+        is_signature=0,
+        space="Null",
+        faction="Rogue Drones",
+        rating="Tier 10",
+        danger=5,
+        danger_label="Deadly",
+        enemies="17-20 frigates, 33-42 battleships",
+        min_ship="Marauder / Rattlesnake",
+        ship_limit=None,
+        ewar="web, point",
+        status="active",
+        escalation=None,
+        loot_note=None,
+        description="Nullsec combat anomaly.",
+        source_url="https://example.invalid/drone_horde",
+    )
+    enemies = [
+        {
+            "wave": "Walkthrough (4-Bunker Variant) / Initial spawn",
+            "ship_class": "frigate",
+            "count_min": 2,
+            "count_max": 4,
+            "name": "Strain Infester",
+            "tier": "elite",
+            "ewar": "Web, point",
+        },
+        {
+            "wave": "Walkthrough (4-Bunker Variant) / Initial spawn",
+            "ship_class": "battlecruiser",
+            "count_min": 10,
+            "count_max": 14,
+            "name": "Crippler Alvatis",
+            "tier": None,
+            "ewar": "Damp, no",
+        },
+        {
+            "wave": "Walkthrough (4-Bunker Variant) / Second wave",
+            "ship_class": "battleship",
+            "count_min": 1,
+            "count_max": 1,
+            "name": "Sentient Domination Alvus",
+            "tier": "commander",
+            "ewar": "no",
+        },
+        {
+            "wave": "Ring spawn / Initial spawn",
+            "ship_class": "carrier",
+            "count_min": 0,
+            "count_max": 1,
+            "name": "Infested Carrier",
+            "tier": None,
+            "ewar": None,
+        },
+    ]
+
+    rendered = render_detail(site, enemies)
+    plain = rendered.plain
+
+    # Section and wave headers appear once instead of repeating on every enemy line.
+    assert plain.count("Walkthrough (4-Bunker Variant)") == 1
+    assert plain.count("Initial spawn") == 2  # once per section
+    assert plain.count("Second wave") == 1
+    assert plain.count("Ring spawn") == 1
+
+    # Blank lines separate description from Source URL and waves from one another.
+    assert "Nullsec combat anomaly.\n\nSource" in plain
+    assert "\n\n  Second wave\n" in plain
+    assert "\n\nRing spawn\n" in plain
+
+    # Empty optional fields (Ship limit, Escalation, Loot) and active Status are omitted.
+    assert "Ship limit" not in plain
+    assert "Escalation" not in plain
+    assert "Loot" not in plain
+    assert "Status" not in plain
+
+    # Count and ship class columns align cleanly across rows, and stray "no" EWAR tokens are stripped.
+    lines = {line.strip(): line for line in plain.splitlines()}
+    frigate_line = next(line for line in plain.splitlines() if "Strain Infester" in line)
+    bc_line = next(line for line in plain.splitlines() if "Crippler Alvatis" in line)
+    bs_line = next(line for line in plain.splitlines() if "Sentient Domination Alvus" in line)
+    assert frigate_line.index("frigate") == bc_line.index("battlecruiser") == bs_line.index("battleship")
+    assert frigate_line.index("Strain Infester") == bc_line.index("Crippler Alvatis") == bs_line.index("Sentient")
+    assert frigate_line.index("EWAR:") == bc_line.index("EWAR:")
+    assert "EWAR: Damp" in bc_line and ", no" not in bc_line
+    assert "EWAR:" not in bs_line
+    assert lines  # non-empty
+
+    # Semantic styles are applied (colors for title, ship classes, tiers, EWAR).
+    styles = {span.style for span in rendered.spans if span.style}
+    assert "bold cyan" in styles
+    assert "green" in styles  # frigate
+    assert "yellow" in styles  # battlecruiser / soft EWAR
+    assert "red" in styles  # battleship
+    assert "bold magenta" in styles  # carrier / commander
+    assert "bold red" in styles  # point EWAR
+
+
+def test_render_detail_shows_non_active_status_badge_and_omits_empty_waves():
+    site = make_site(
+        name="Old Removed Site",
+        status="removed",
+        faction=None,
+        rating=None,
+        ship_limit=None,
+        ewar=None,
+        escalation=None,
+        loot_note=None,
+        description=None,
+        source_url=None,
+    )
+    plain = render_detail(site, []).plain
+    assert "Old Removed Site  [removed]" in plain
+    assert "Status      removed" in plain
+    assert "Enemy waves" not in plain
 
 
 async def type_text(pilot, text: str) -> None:
