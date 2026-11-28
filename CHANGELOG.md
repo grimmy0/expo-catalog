@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `Enter` (and other priority shortcuts) no longer get intercepted by the main
+  screen when the command palette or another modal screen is open.
+
 ## [0.1.0] - 2026-11-14
 
 First release.

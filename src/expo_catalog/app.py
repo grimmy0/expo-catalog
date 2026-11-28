@@ -17,6 +17,7 @@ from textual import events
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import VerticalScroll
+from textual.screen import ModalScreen
 from textual.timer import Timer
 from textual.widgets import DataTable, Footer, Header, Input, Static
 
@@ -290,6 +291,25 @@ class CatalogApp(App[None]):
             priority=True,
         ),
     ]
+
+    _MAIN_SCREEN_ACTIONS: frozenset[str] = frozenset(
+        {
+            "clear_or_quit",
+            "cursor_down",
+            "cursor_up",
+            "help",
+            "page_down",
+            "page_up",
+            "toggle_detail",
+            "toggle_hidden",
+        }
+    )
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        """Disable main-screen shortcuts while a modal (such as the command palette) is open."""
+        if self.screen_stack and isinstance(self.screen, ModalScreen) and action in self._MAIN_SCREEN_ACTIONS:
+            return False
+        return True
 
     def __init__(self, catalog: Catalog, *, show_hidden: bool = False) -> None:
         super().__init__()
