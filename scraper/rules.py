@@ -534,19 +534,21 @@ def classify(page: Mapping[str, Any]) -> tuple[str, str, int]:
         return "ore", "Ore Anomaly", 0
     if "Gas sites" in cats or itype in ("cytoserocin", "mykoserocin", "cosmos"):
         return "gas", "Gas Site", 1
-    if "Relic sites" in cats or itype == "relic":
+    if "Relic sites" in cats or itype in ("relic", "relic site"):
         return "relic", "Relic Site", 1
-    if "Data sites" in cats or itype == "data site":
+    if "Data sites" in cats or itype in ("data", "data site"):
         return "data", "Data Site", 1
     return "other", "Combat Site", 1
 
 
 # --------------------------------------------------------------------------- space
 _SEC_WORDS = (
-    (re.compile(r"\bhigh", re.I), "High"),
-    (re.compile(r"\blow", re.I), "Low"),
+    (re.compile(r"\bhigh(?!-?\s*class\b)", re.I), "High"),
+    (re.compile(r"\blow(?!-?\s*class\b)", re.I), "Low"),
     (re.compile(r"\bnull", re.I), "Null"),
 )
+_WH_CLASS_RANGE = re.compile(r"\b(?:C|Class\s*)([1-6])\s*(?:[-–]|to|through)\s*(?:C|Class\s*)?([1-6])\b", re.I)
+_WH_CLASS_SINGLE = re.compile(r"\bC([1-6])\b")
 NULL_REGIONS = {
     "catch",
     "delve",
@@ -619,21 +621,24 @@ LOW_REGIONS_HINT = {
 
 
 def normalise_space(raw: str) -> str:
-    """Normalise a free-text location into "High", "Low, Null", "C5", "Pochven" ..."""
+    """Normalise a free-text location into "High", "Low, Null", "C5", "High, Low, C1-C3", "Pochven" ..."""
     text = (raw or "").strip()
     if not text:
         return ""
     low = text.lower()
     if "pochven" in low:
         return "Pochven"
-    m = re.search(r"\bC(\d)\b", text)
-    if m and ("wormhole" in low or re.fullmatch(r"c\d", low)):
-        return f"C{m.group(1)}"
-    if "c1-6" in low or "c1-c6" in low or "all classes of wormhole" in low:
-        return "C1-C6"
-    if "wormhole" in low or "w-space" in low:
-        return "Wormhole"
     parts = [label for pat, label in _SEC_WORDS if pat.search(text)]
+    if "all classes of wormhole" in low:
+        parts.append("C1-C6")
+    elif m := _WH_CLASS_RANGE.search(text):
+        parts.append(f"C{m.group(1)}-C{m.group(2)}")
+    elif (m := _WH_CLASS_SINGLE.search(text)) and (
+        "wormhole" in low or "w-space" in low or re.fullmatch(r"c[1-6]", low)
+    ):
+        parts.append(f"C{m.group(1)}")
+    elif "wormhole" in low or "w-space" in low:
+        parts.append("Wormhole")
     if parts:
         return ", ".join(parts)
     return text

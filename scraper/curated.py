@@ -1133,18 +1133,139 @@ def strongholds() -> list[dict[str, Any]]:
     return out
 
 
+# --------------------------------------------------------------------------- 12b. Fractured Skies (Nov 2026)
+FRACTURED_SKIES_NOTES = "https://www.eveonline.com/news/view/fractured-skies-expansion-notes"
+
+
+def fractured_skies_sites() -> list[dict[str, Any]]:
+    """Live sites introduced in Fractured Skies (Version 24.02, 2026-11-10) without wiki pages yet."""
+    out: list[dict[str, Any]] = [
+        _rec(
+            "Collapsed Drifter Cache",
+            "relic",
+            "Relic Site",
+            1,
+            "High, Low, C1-C3",
+            1,
+            "None",
+            EXPLO_FRIGATE,
+            faction="Drifters",
+            rating="Scan difficulty II",
+            loot_note=(
+                "Needs a relic analyzer (T2 recommended; high-tier cans). Campaign data (Amarr/Caldari/Minmatar), "
+                "Covert Research Tools, Antikythera Elements, datacores, rig-drawback hardwirings and rare Aberrant "
+                "meta modules (best chance in C1-C3 Omega containers)."
+            ),
+            description=(
+                "Fractured Skies (Nov 2026) Drifter hacking cache; highest concentration and Omega containers in "
+                "C1-C3. Hack one of three Initiators (Engineering/Amarr, Logistics/Caldari, Comms/Minmatar) with a "
+                "relic analyzer; activating one destroys the other two."
+            ),
+            source=FRACTURED_SKIES_NOTES,
+        ),
+        _rec(
+            "Fabricated Rogue Cache",
+            "relic",
+            "Relic Site",
+            1,
+            "High, Low, C1-C3",
+            1,
+            "None",
+            EXPLO_FRIGATE,
+            faction="Rogue Drones",
+            rating="Scan difficulty II",
+            loot_note=(
+                "Needs a relic analyzer (T2 recommended). Containers: Rogue Hoard, Rogue Trove, Rogue Stockpile "
+                "(C1-C3 only). Drops Rogue Anoikis Telemetry (Gallente campaign), Covert Research Tools, rig-drawback "
+                "hardwirings and rare Aberrant meta modules."
+            ),
+            description=(
+                "Fractured Skies (Nov 2026) Rogue Drone hacking cache (also called Rogue Fabricated Cache in 24.02 "
+                "patch notes), paired with Collapsed Drifter Cache. Highest concentration and Rogue Stockpile "
+                "containers in C1-C3."
+            ),
+            source=FRACTURED_SKIES_NOTES,
+        ),
+        _rec(
+            "SARO Lockup",
+            "combat_anomaly",
+            "Combat Anomaly",
+            0,
+            "High, Low",
+            3,
+            "SARO waves with heavy neuts and tackle, ending with a CONCORD/SARO battleship boss",
+            "T1 cruiser (omni-tanked)",
+            faction="CONCORD/SARO",
+            rating="SARO Black Site",
+            ewar="neut, scram, point",
+            loot_note=("Campaign turn-in items, SARO boosters (Enforcement/Forensic/Pursuit/Monitoring) and salvage."),
+            description=(
+                "Short-lived Fractured Skies (Nov 2026) SARO Black Site combat site spawned in high-sec and low-sec "
+                "by EVE Vanguard contracts (visible via the starmap Activity filter)."
+            ),
+            source=FRACTURED_SKIES_NOTES,
+        ),
+        _rec(
+            "SARO Surveillance Outpost",
+            "data",
+            "Data Site",
+            1,
+            "High, Low",
+            1,
+            "None",
+            EXPLO_FRIGATE,
+            faction="CONCORD/SARO",
+            rating="SARO Black Site",
+            loot_note=(
+                "Needs a data analyzer (Surveillance Vault cans). Drops campaign data, SARO boosters, decryptors "
+                "and salvage."
+            ),
+            description=(
+                "Short-lived Fractured Skies (Nov 2026) SARO Black Site exploration signature spawned in high-sec "
+                "and low-sec by EVE Vanguard contracts (visible via the starmap Activity filter)."
+            ),
+            source=FRACTURED_SKIES_NOTES,
+        ),
+    ]
+    for adjective, empire in (
+        ("Imperial", "Amarr Empire"),
+        ("State", "Caldari State"),
+        ("Federation", "Gallente Federation"),
+        ("Republic", "Minmatar Republic"),
+    ):
+        out.append(
+            _rec(
+                f"Ambushed {adjective} Expedition",
+                "combat_anomaly",
+                "Combat Anomaly",
+                0,
+                "High, Low (Bulwark / FW warzone)",
+                2,
+                "Hostile ambush waves guarding destroyed empire research expedition wrecks",
+                "Assault frigate / Navy destroyer",
+                rating="Fractured Skies",
+                ship_limit="T1/T2/Faction frigates, T1/Faction destroyers",
+                loot_note=(
+                    f"Bring a salvager to salvage the destroyed {empire} expedition wrecks for military-campaign "
+                    "prototype turn-ins."
+                ),
+                description=(
+                    f"Fractured Skies (Nov 2026) military-campaign combat/salvage site ({empire} Expedition Distress "
+                    "Signal). Highest concentration in Bulwark and FW frontline systems."
+                ),
+                source=FRACTURED_SKIES_NOTES,
+            )
+        )
+    return out
+
+
 # --------------------------------------------------------------------------- 13. unverified (Singularity-only)
+# Entries from Hoboleaks build 3678022 whose exact Tranquility site name/layout is still unconfirmed.
+# Container/structure/beacon-only names from that dump (Rogue Hoard/Trove/Stockpile, Surveillance Vault,
+# SARO Surveillance Vault Lowsec, Infested Research Archive, Infestation Rendezvous Cluster,
+# Expedition Distress Signal, Rogue Drone Outbreak spawner) were removed or replaced in fractured_skies_sites().
 SINGULARITY_ONLY = [
     ("Infested Research Facility", "Rogue Drones"),
-    ("Infested Research Archive", "Rogue Drones"),
-    ("Infestation Rendezvous Cluster", "Rogue Drones"),
-    ("Rogue Drone Outbreak", "Rogue Drones"),
-    ("Surveillance Vault", None),
-    ("SARO Surveillance Vault (Lowsec)", "CONCORD/SCC"),
-    ("Expedition Distress Signal", None),
-    ("Rogue Hoard", "Rogue Drones"),
-    ("Rogue Trove", "Rogue Drones"),
-    ("Rogue Stockpile", "Rogue Drones"),
 ]
 
 
@@ -1155,15 +1276,15 @@ def unverified_sites() -> list[dict[str, Any]]:
             "other",
             "Combat Site",
             1,
-            "Unknown",
+            "High, Low (Gallente Federation)",
             0,
             "Unknown",
             "Unknown",
             faction=faction,
             status="unverified",
             description=(
-                "Seen only in Singularity test-server data (Hoboleaks build 3678022); not confirmed on "
-                "Tranquility as of 2026-11-08."
+                "Gallente Rogue Drone Outbreak site referenced by spawner types in Fractured Skies (Hoboleaks "
+                "build 3678022); exact Tranquility site name and composition unverified."
             ),
             source="https://hoboleaks.space/",
         )
@@ -1340,6 +1461,8 @@ def generated_sites(
     out += drifter_and_shattered()
     out += misc_ore_ice()
     out += strongholds()
+    out += fractured_skies_sites()
+    out += EXTRA_SITES
     out += unverified_sites()
     out += event_sites(events)
     out += minor_victory_extras()
