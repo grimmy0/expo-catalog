@@ -307,6 +307,12 @@ def test_min_ship_respects_gate_limit():
 def test_space_and_rating_helpers():
     assert rules.normalise_space("High, Low, Null") == "High, Low, Null"
     assert rules.normalise_space("C5 Wormholes") == "C5"
+    assert rules.normalise_space("C1-6 Wormholes") == "C1-C6"
+    assert rules.normalise_space("High-sec, Low-sec, C1-C3 wormholes") == "High, Low, C1-C3"
+    assert rules.normalise_space("High, Low, C1-C3") == "High, Low, C1-C3"
+    assert rules.normalise_space("High-sec, low-sec, and Class 1 through Class 3 wormhole space") == "High, Low, C1-C3"
+    assert rules.normalise_space("High, Low, Null, Wormhole") == "High, Low, Null, Wormhole"
+    assert rules.normalise_space("Low-class wormholes") == "Wormhole"
     assert rules.normalise_space("[[Pochven]]") == "Pochven"
     assert rules.space_of(page("Forgotten Perimeter Gateway", ["Wormhole sites"]), "wormhole_relic") == "C2"
     assert rules.space_of(page("Vital Core Reservoir", ["Gas sites", "Wormhole sites"]), "wormhole_gas") == "C5-C6"
@@ -566,3 +572,41 @@ def test_catalog_vocabularies(catalog):
     assert _site(catalog, "Barbican")["category"] == "drifter"
     assert _site(catalog, "Guristas Stronghold")["danger"] == 5
     assert catalog.execute("SELECT COUNT(*) FROM site_enemies").fetchone()[0] > 3000
+
+
+def test_catalog_includes_fractured_skies_sites(catalog):
+    cdc = _site(catalog, "Collapsed Drifter Cache")
+    assert cdc["category"] == "relic" and cdc["scan_group"] == "Relic Site" and cdc["is_signature"] == 1
+    assert cdc["space"] == "High, Low, C1-C3" and cdc["faction"] == "Drifters"
+    assert cdc["danger"] == 1 and cdc["status"] == "active" and cdc["enemies"] == "None"
+
+    frc = _site(catalog, "Fabricated Rogue Cache")
+    assert frc["category"] == "relic" and frc["space"] == "High, Low, C1-C3" and frc["status"] == "active"
+
+    for name in (
+        "Ambushed Imperial Expedition",
+        "Ambushed State Expedition",
+        "Ambushed Federation Expedition",
+        "Ambushed Republic Expedition",
+    ):
+        s = _site(catalog, name)
+        assert s["category"] == "combat_anomaly" and s["status"] == "active" and s["danger"] == 2
+
+    lockup = _site(catalog, "SARO Lockup")
+    assert lockup["faction"] == "CONCORD/SARO" and lockup["status"] == "active" and lockup["danger"] == 3
+    outpost = _site(catalog, "SARO Surveillance Outpost")
+    assert outpost["category"] == "data" and outpost["is_signature"] == 1 and outpost["status"] == "active"
+
+    # Container, structure and beacon-only names from the pre-launch Singularity dump are no longer cataloged as sites.
+    for non_site in (
+        "Rogue Hoard",
+        "Rogue Trove",
+        "Rogue Stockpile",
+        "Surveillance Vault",
+        "SARO Surveillance Vault (Lowsec)",
+        "Infested Research Archive",
+        "Infestation Rendezvous Cluster",
+        "Expedition Distress Signal",
+        "Rogue Drone Outbreak",
+    ):
+        assert catalog.execute("SELECT COUNT(*) FROM sites WHERE name = ?", (non_site,)).fetchone()[0] == 0

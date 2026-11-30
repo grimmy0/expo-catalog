@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Curated *Fractured Skies* (Version 24.02) sites that do not yet have EVE
+  University wiki pages: `Collapsed Drifter Cache`, `Fabricated Rogue Cache`,
+  the four `Ambushed <Empire> Expedition` sites, `SARO Lockup` and
+  `SARO Surveillance Outpost`.
 - Resizable table and detail panes via mouse dragging on the divider bar
   (double-click to reset) or keyboard shortcuts (`alt+↑`/`alt+↓`,
   `ctrl+↑`/`ctrl+↓`, `alt+0`, and command palette entries), removing the
@@ -30,6 +34,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Removed non-site container, structure and beacon-only strings left over from
+  the pre-launch *Fractured Skies* Singularity dump (`Rogue Hoard`,
+  `Rogue Trove`, `Rogue Stockpile`, `Surveillance Vault`, etc.), and wired
+  `EXTRA_SITES` into `curated.generated_sites()`.
+- `rules.normalise_space()` now preserves wormhole class ranges (e.g.
+  `C1-6 Wormholes` → `C1-C6`) and mixed K-space + wormhole locations (e.g.
+  `High-sec, Low-sec, C1-C3 wormholes` → `High, Low, C1-C3`).
 - `Enter` (and other priority shortcuts) no longer get intercepted by the main
   screen when the command palette or another modal screen is open.
 
